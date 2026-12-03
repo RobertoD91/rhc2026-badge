@@ -7,7 +7,7 @@
 #   +---------------------------------------------+
 #   | ROMHACK CAMP 2026            [SD]    12:01  |  barra rossa
 #   +---------------------------------------------+
-#   | (wifi) 192.168.178.82              -41 dBm  |
+#   | (wifi) 192.168.1.50                -41 dBm  |
 #   +--------------+--------------+---------------+
 #   | BATTERIA     | ESP32        | MEMORIA       |
 #   | 3.92 V       | 31.5 °C      | 196 kB        |
@@ -17,9 +17,9 @@
 #   | NFC  04:A1:B2:C3:D4:E5:F6                   |
 #   +---------------------------------------------+
 #
-# SERVE LA BUILD CON LVGL (tasmota/build/badge-lvgl-ota.bin). Con quella
-# base, che non ha LVGL, `autoexec.be` carica invece schermo.be, la
-# versione solo testo.
+# SERVE LA BUILD CON LVGL (vedi build/README.md). Con la build base, che
+# non ha LVGL, `autoexec.be` carica invece schermo.be, la versione solo
+# testo.
 #
 # Le avvertenze sono le stesse di schermo.be: la batteria e' una STIMA
 # (ADC non calibrato) e la temperatura e' quella del chip, con

@@ -33,7 +33,7 @@
 # partono. Dopo un riavvio software questo blocco non fa niente, quindi non
 # c'e' rischio di ciclo.
 #
-# PROVATO il 2 dicembre: riacceso senza USB dopo ore spento, il badge ha
+# PROVATO (dicembre 2026): riacceso senza USB dopo ore spento, il badge ha
 # riavviato una volta da solo ("Software reset CPU" a 34 s dall'avvio) e
 # poi il display ha funzionato.
 # ---------------------------------------------------------------------------
@@ -64,10 +64,9 @@ if string.find(string.tolower(motivo), "power on") >= 0
   tasmota.cmd("Restart 1", true)
 end
 
-# Il codec audio, provato il 3 dicembre: scala RTTTL e voce di I2SSay si
-# sentono. Serve un binario con USE_I2S_AUDIO (quello in build/ ce l'ha) e
-# una volta sola `I2SConfig {"Tx":{"SlotConfig":2}}`, vedi README.md. Se il
-# codec non risponde il file lo dice e basta.
+# Il codec audio. Serve un binario con USE_I2S_AUDIO (quelli di build/ ce
+# l'hanno) e una volta sola `I2SConfig {"Tx":{"SlotConfig":2,"Gain":80}}`,
+# vedi README.md. Se il codec non risponde il file lo dice e basta.
 load("es8156.be")
 
 # La schermata di stato: IP, Wi-Fi, batteria, temperatura, memoria, ultimo
@@ -84,11 +83,4 @@ if ha_lvgl && path.exists("grafica.be")
   load("grafica.be")
 elif path.exists("schermo.be")
   load("schermo.be")
-end
-
-# Prova automatica dei descrittori del display (PROVA-DISPLAY.md): riparte
-# da sola dopo ogni riavvio SE il file esiste nel filesystem. A fine giro si
-# cancella da sola, quindi nell'uso normale questo blocco non fa niente.
-if path.exists("prova-varianti.be")
-  load("prova-varianti.be")
 end

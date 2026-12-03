@@ -10,14 +10,13 @@
 # installare ESPHome sovrascrive il firmware del badge, partition table e NVS
 # comprese. Si torna indietro solo riscrivendo un dump completo da 16 MiB.
 #
-# STATO: questa e' la configurazione che gira sul badge. Verificati sul
-# dispositivo (ESPHome 2026.11.1): display, tutti i tasti, LED, e la microSD
-# (compila e si vede da Home Assistant). Non ancora verificati: audio e
-# lettore RFID - per quest'ultimo c'e' il blocco di diagnostica, attivo, in
-# fondo al file.
+# STATO: questa e' la configurazione che gira sul badge, provata con ESPHome
+# 2026.11.1: display, tutti i tasti, 22 LED, microSD, batteria, lettore NFC
+# (legge l'UID dei tag) e altoparlante. Le cuffie restano mute con cuffie a
+# microfono: e' un limite del jack, non della configurazione (vedi README).
 #
-# Validato anche con `esphome config` su ESPHome 2026.6.5. Restano due
-# categorie di avvisi, entrambi attesi e non errori:
+# `esphome config` lascia due categorie di avvisi, entrambi attesi e non
+# errori:
 #
 #   - "GPIO0/3/45/46 is a strapping PIN": e' come e' cablato il badge (BOOT,
 #     dati dei LED, I2S). Anche il firmware originale li usa cosi'.
@@ -32,8 +31,8 @@
 esphome:
   name: badge-romhack2026
   friendly_name: badge romhack2026
-  # es8156 e le opzioni dello speaker usate qui sono recenti
-  min_version: 2025.7.0
+  # La cifratura OTA (blocco `ota: encryption:`) c'e' da ESPHome 2026.9.0
+  min_version: 2026.9.0
   on_boot:
     # Le alimentazioni dei LED stanno dietro due interruttori sull'expander, e
     # ESPHome non ha il concetto di "supply" che ha il devicetree: vanno accese
@@ -106,8 +105,12 @@ api:
 
 ota:
   - platform: esphome
-    encryption: !secret badge_romhack2026_ota_encryption
-# TODO: ota encryption non testata
+    # Blocco vuoto di proposito: la cifratura OTA riusa la chiave dell'API
+    # qui sopra (una chiave per dispositivo). Non va messa una stringa: e' un
+    # blocco, e una chiave diversa da quella dell'API viene rifiutata.
+    # Richiede ESPHome >= 2026.9.0 (vedi min_version). Gli aggiornamenti OTA
+    # cifrati non sono ancora stati provati sul badge.
+    encryption:
 
 wifi:
   ssid: !secret wifi_ssid
@@ -289,7 +292,7 @@ light:
     pin: GPIO3
     num_leds: 22
     chipset: ws2812
-    rgb_order: GRB
+    channel_colors: GRB
     rmt_symbols: 192
     default_transition_length: 0s
     effects:
@@ -573,8 +576,12 @@ button:
     # assordare dall'altoparlante mentre si ascolta in cuffia.
     #
     # Il volume qui va al massimo di proposito: quelle uscite sono di livello
-    # linea e non hanno un amplificatore per cuffia dietro, quindi in cuffia
-    # si sente **piano**. Vedi "Le cuffie" nel README per il perche'.
+    # linea e non hanno un amplificatore per cuffia dietro.
+    #
+    # Con cuffie con microfono (spinotto a 4 poli) non si sente niente: il
+    # polo di massa delle cuffie non tocca la massa del jack, e l'audio mono,
+    # uguale sui due canali, si annulla. Misurato e spiegato nel README,
+    # sezione "Le cuffie".
     on_press:
       - switch.turn_on: sw_boost_5v
       - switch.turn_off: sw_amp

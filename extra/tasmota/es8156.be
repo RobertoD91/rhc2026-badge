@@ -8,7 +8,7 @@
 # Finche' nessuno lo scrive, dall'I2S escono i dati e dall'altoparlante non
 # esce niente. Stessa situazione dell'AW9523B, stessa soluzione: Berry.
 #
-# STATO: **PROVATO sul badge il 3 dicembre.** Dall'altoparlante si sentono
+# STATO: **PROVATO sul badge (dicembre 2026).** Dall'altoparlante si sentono
 # le melodie di I2SRtttl e la voce di I2SSay. La sequenza di registri e'
 # quella del driver `es8156` di ESPHome, ricontrollata registro per registro
 # anche contro il driver Espressif (esp_codec_dev): stessi valori, stesso
@@ -67,7 +67,7 @@ class ES8156
     [0x21, 0x3C],
     # REG22: modalita' LINE OUT (HPSW = 0), uscita non silenziata.
     # Sul badge va bene cosi': il jack cuffie prende le uscite di linea
-    # direttamente, e HPCOM non e' cablato. Vedi docs/07.
+    # direttamente, e HPCOM non e' cablato. Vedi ../HARDWARE.md.
     [0x22, 0x00],
     # REG24: VREFBUF, HPCOM e DACVRP in bassa potenza, DAC a potenza piena.
     [0x24, 0x07],
