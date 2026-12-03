@@ -26,7 +26,7 @@
 #
 # La batteria e' una STIMA: lettura grezza a 12 bit x 3,3 V / 4095 x 4,252,
 # il partitore del devicetree. Il fondo scala vero dell'ADC non e' calibrato
-# (vedi README.md, "La batteria"), quindi conta piu' l'andamento della cifra.
+# (vedi README.md, "La batteria" nelle note), quindi conta piu' l'andamento.
 # ---------------------------------------------------------------------------
 
 import json

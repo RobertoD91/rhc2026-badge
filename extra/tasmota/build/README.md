@@ -1,96 +1,52 @@
-# Il firmware Tasmota su misura per il badge
+# Compilare Tasmota per il badge
 
-I binari ufficiali di Tasmota non hanno le due cose che servono di piu' sul
-badge: **l'audio I2S** (`USE_I2S_AUDIO`) e il **lettore NFC** (`USE_RC522`).
-Qui c'e' la configurazione per compilarsi un firmware che le ha, con
-[TasmoCompiler](https://github.com/benzino77/tasmocompiler), in due varianti.
-I binari non sono nel repository: si compilano da qui.
+Il Tasmota ufficiale non ha né l'audio I2S né il lettore NFC, quindi va
+compilato con [TasmoCompiler](https://github.com/benzino77/tasmocompiler).
+Qui ci sono due configurazioni pronte:
 
-| | **Con LVGL (consigliata)** | Base |
-|---|---|---|
-| Audio I2S, lettore NFC (con lettura blocchi e tipo carta) | si' | si' |
-| uDisplay, Berry, filesystem, microSD, WS2812 | si' | si' |
-| LVGL e HASPmota | **si'** | no |
-| Webcam, Matter, Zigbee, BLE | tolti | tolti |
-| Programma, misurato | 2334 kB su 2880 | 1665 kB su 2880 |
-| Configurazione | [`tasmocompiler-payload-lvgl.json`](tasmocompiler-payload-lvgl.json) | [`tasmocompiler-payload.json`](tasmocompiler-payload.json) |
+- [`tasmocompiler-payload-lvgl.json`](tasmocompiler-payload-lvgl.json): con la
+  grafica LVGL, **consigliata** (circa 2,3 MB);
+- [`tasmocompiler-payload.json`](tasmocompiler-payload.json): senza LVGL, più
+  leggera (circa 1,7 MB).
 
-Le due configurazioni differiscono solo per `"USE_LVGL"`. Lo spazio viene
-dalle cose tolte: un badge senza telecamera non ha bisogno del driver della
-webcam, e senza i quattro blocchi tolti la partizione da 2880 kB ha posto per
-tutto il resto, LVGL compresa.
+Le due sono uguali, a parte LVGL: audio, NFC, display, Berry e microSD ci sono
+in entrambe, mentre webcam, Matter, Zigbee e BLE sono stati tolti per fare
+spazio. Sono state provate tutte e due sul badge.
 
-Entrambe sono state compilate e **provate sul badge**, prima la base e poi,
-sopra, quella con LVGL.
+`user_config_override.h` e `platformio_override.ini` sono gli stessi parametri
+per chi compila direttamente con PlatformIO.
 
-| File | Cosa e' |
-|---|---|
-| [`tasmocompiler-payload-lvgl.json`](tasmocompiler-payload-lvgl.json) | la richiesta per l'API di TasmoCompiler, variante LVGL |
-| [`tasmocompiler-payload.json`](tasmocompiler-payload.json) | la stessa, variante base |
-| [`user_config_override.h`](user_config_override.h) | i `#define` che TasmoCompiler genera dal payload base, per chi compila con PlatformIO direttamente (per LVGL, al posto del blocco che fa `#undef USE_LVGL` metti `#define USE_LVGL`) |
-| [`platformio_override.ini`](platformio_override.ini) | l'ambiente PlatformIO, con la board giusta |
-
-## Compilare
-
-Con TasmoCompiler, dalla sua API REST invece che dall'interfaccia web:
+## Come si compila
 
 ```bash
 docker run -d --name tasmocompiler -p 3000:3000 benzino77/tasmocompiler
-curl http://localhost:3000/api/v1/clonerepo          # scarica il sorgente Tasmota
+curl http://localhost:3000/api/v1/clonerepo
 curl -X POST -H 'Content-Type: application/json' \
      --data-binary @tasmocompiler-payload-lvgl.json \
      http://localhost:3000/api/v1/compile
-# il binario finisce su http://localhost:3000/download/tasmota32s3.bin
 ```
 
-Tre cose da sapere.
+Il firmware si scarica da `http://localhost:3000/download/tasmota32s3.bin`.
 
-**La board.** Nella sua lista, TasmoCompiler definisce l'ESP32-S3 come
-`esp32s3-qio_qspi`, cioe' con PSRAM **quad**. Il badge l'ha **ottale**, e con
-la board sbagliata la PSRAM non verrebbe vista. Il payload forza
-`esp32s3-qio_opi`, e il log di build lo conferma:
+Due trappole:
 
-```
-Processing tasmota32s3 (board: esp32s3-qio_opi; framework: arduino; ...)
-```
+- **tieni aperta la pagina web di TasmoCompiler** mentre lanci la
+  compilazione: il server manda l'output al browser, e se non c'è nessuno
+  collegato il processo va in crash;
+- **usa il JSON, non l'interfaccia web**: TasmoCompiler imposta l'ESP32-S3 con
+  la PSRAM quad, mentre il badge l'ha ottale, e dall'interfaccia non si può
+  cambiare. Il JSON forza la board giusta, `esp32s3-qio_opi`.
 
-Dall'interfaccia web questo non si puo' correggere: la board e' scritta nel
-codice del frontend. Per questo si usa il JSON.
+Se alla fine la build risulta `FAILED` per il download del *safeboot*, non è
+un problema: manca solo l'immagine per la scrittura via cavo, il firmware per
+l'aggiornamento via web c'è lo stesso.
 
-**Il client socket.io.** Il server si aspetta che un client socket.io sia gia'
-connesso quando arriva la richiesta di compilazione, perche' e' li' che manda
-l'output. Con la sola `curl` il processo node va in crash
-(`TypeError: Cannot read properties of undefined (reading 'emit')`) e non
-compila niente. Basta tenere aperta la pagina web di TasmoCompiler mentre si
-manda la POST, o collegare un client socket.io a mano.
+## Come si installa
 
-**Il safeboot.** Alla fine PlatformIO scarica il binario *safeboot* da
-`ota.tasmota.com` per comporre anche l'immagine completa, quella per la
-scrittura via cavo. Se il container non esce su Internet quel passo fallisce
-e la build risulta `FAILED`, ma solo dopo
-`Successfully created ESP32-S3 image`: il firmware per l'aggiornamento via web
-c'e' comunque, ed e' quello che serve qui sotto.
+Dalla pagina web di Tasmota, *Firmware Upgrade > Upgrade by file upload*. Le
+impostazioni e i file restano. Su un badge da zero, installa prima il Tasmota
+ufficiale nella variante `qio_opi` e poi aggiornalo così.
 
-## Installarlo
-
-**Su un badge che ha gia' Tasmota**: *Firmware Upgrade > Upgrade by file
-upload*, con il binario compilato. Il badge riavvia con impostazioni,
-template e file intatti. Cosi' si passa anche da una variante all'altra.
-
-**Da zero**, la strada provata e' in due passi:
-
-1. installa il Tasmota **ufficiale** per ESP32-S3, nella variante
-   **`qio_opi`** (flash quad, PSRAM ottale: vedi
-   [`../README.md`](../README.md#quale-firmware));
-2. aggiornalo via web con il binario compilato, come sopra.
-
-L'aggiornamento via web non tocca le partizioni: il filesystem resta quello
-creato dall'installazione ufficiale.
-
-Dopo l'installazione:
-
-- `Status 2` riporta la versione `TasmoCompiler-esp32s3`;
-- `I2SGain` risponde un numero invece di `{"Command":"Unknown"}`;
-- nel log d'avvio, con il template e `autoexec.be` gia' a posto, compare
-  `MFR: RC522 Rfid Reader detected v2.0, VersionReg 0x92`;
-- in `Status 0`, `PsrMode` dice `OPI`: la PSRAM ottale e' vista.
+Per controllare che sia andato tutto bene: `Status 2` mostra
+`TasmoCompiler-esp32s3`, e `I2SGain` risponde con un numero invece di
+`Unknown`.

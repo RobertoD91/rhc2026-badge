@@ -13,7 +13,8 @@
 # STATO: questa e' la configurazione che gira sul badge, provata con ESPHome
 # 2026.11.1: display, tutti i tasti, 22 LED, microSD, batteria, lettore NFC
 # (legge l'UID dei tag) e altoparlante. Le cuffie restano mute con cuffie a
-# microfono: e' un limite del jack, non della configurazione (vedi README).
+# microfono: e' un limite del jack, non della configurazione (vedi
+# ../HARDWARE.md).
 #
 # `esphome config` lascia due categorie di avvisi, entrambi attesi e non
 # errori:
@@ -234,7 +235,7 @@ display:
     cs_pin: GPIO15
     dc_pin: GPIO9
     # Il reset del pannello e' su P1.6 dell'expander. Se il display non parte,
-    # vedi la sezione "ordine di avvio" nel README: la prima cosa da provare e'
+    # vedi le note sulle alimentazioni nel README: la prima cosa da provare e'
     # commentare questo reset_pin, perche' l'ILI9341 ha un reset interno
     # all'accensione.
     reset_pin:
@@ -580,8 +581,8 @@ button:
     #
     # Con cuffie con microfono (spinotto a 4 poli) non si sente niente: il
     # polo di massa delle cuffie non tocca la massa del jack, e l'audio mono,
-    # uguale sui due canali, si annulla. Misurato e spiegato nel README,
-    # sezione "Le cuffie".
+    # uguale sui due canali, si annulla. Misurato e spiegato in
+    # ../HARDWARE.md, sezione "Cuffie".
     on_press:
       - switch.turn_on: sw_boost_5v
       - switch.turn_off: sw_amp
