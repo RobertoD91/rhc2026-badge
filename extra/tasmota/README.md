@@ -109,12 +109,3 @@ reason for the restart at power-on.
 
 **The battery.** The voltage shown is an estimate (ADC reading x 3.3 / 4095 x
 4.252): for an exact value, calibrate it once with a multimeter.
-
-**Remote access.** Behind a tunnel (ngrok and the like) `/cm?cmnd=...`
-commands get rejected by Tasmota's referer check. No need to turn it off: just
-send the badge's local address as `Referer`.
-
-```bash
-curl --user user:password -H "Referer: http://192.168.1.50/" \
-     "https://<your-tunnel>/cm?cmnd=I2CScan"
-```
