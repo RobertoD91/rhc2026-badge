@@ -99,13 +99,3 @@ motivo del riavvio all'accensione.
 
 **La batteria.** La tensione mostrata è una stima (lettura dell'ADC x 3,3 /
 4095 x 4,252): per un valore preciso va calibrata con un tester.
-
-**Usare il badge da remoto.** Dietro un tunnel (ngrok e simili) i comandi
-`/cm?cmnd=...` vengono rifiutati per il controllo del referer di Tasmota. Non
-serve disattivarlo: basta mandare come `Referer` l'indirizzo locale del
-badge.
-
-```bash
-curl --user utente:password -H "Referer: http://192.168.1.50/" \
-     "https://<tuo-tunnel>/cm?cmnd=I2CScan"
-```
