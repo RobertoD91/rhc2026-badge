@@ -1,12 +1,11 @@
 # Extra per il badge
 
-- ESPHome
-- Tasmota
+Usi alternativi del badge
 
 ## ESPHome e Tasmota
 ESPHome e Tasmota sono due firmware molto utilizzati per gli attuatori domotici.
-Tasmota ha un approccio "monolitico": vengono inseriti tutti i driver e vengono selezionali a runtime.
-ESPHome ha l'approccio opposto: viene compilato un firmware specifico per ogni esigenza.
+- Tasmota ha un approccio "monolitico": vengono inseriti tutti i driver e vengono selezionali a runtime, solitamente specificando un template da usare. Non è particolarmente indicato per questo badge, poiché alcuni componenti non sono nativamente supportati e richiedono una configurazione esotica.
+- ESPHome ha l'approccio opposto: viene compilato un firmware specifico per ogni esigenza, si consiglia di compilare usando l'immagine docker ufficiale, verrà esposto un webserver che consentirà anche il flash via webusb.
 
 Entrambi sono entrambi provati sul badge.
 
@@ -24,22 +23,15 @@ Entrambi sono entrambi provati sul badge.
 
 ## Prima di flashare: fai un backup
 
-Entrambi **sovrascrivono tutto il firmware del badge**: tabella delle
-partizioni, NVS e filesystem. In concreto si perdono:
+Entrambi **sovrascrivono tutto il firmware del badge**
 
-- la chiave in `tt_secure/key`, che serve al firmware originale per leggere
-  le password Wi-Fi salvate;
-- `tagquest.properties`, cioe' il badge-id e il nickname della classifica;
-- Retro-Go e gli emulatori;
-- musica, mappa, agenda e gli altri file della partizione `data`.
-
-Fai un dump completo della flash prima, e tienilo:
+Fai prima un dump completo della flash. Ad esempio con:
 
 ```bash
 esptool read-flash 0x0 0x1000000 backup-badge.bin
 ```
 
-Per tornare indietro:
+Restore:
 
 ```bash
 # il tuo badge esattamente com'era, chiave e badge-id compresi
