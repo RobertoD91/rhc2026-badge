@@ -1,7 +1,7 @@
 {
   "version": { "tasmotaVersion": "development" },
   "network": { "STA_SSID1": "", "STA_PASS1": "" },
-  "customParams": "// --- badge RomHack Camp 2026 ---\n// Il lettore NFC e il codec audio stanno su bus gia' dichiarati nel\n// template; qui servono solo i driver.\n",
+  "customParams": "// --- RomHack Camp 2026 badge ---\n// The NFC reader and the audio DAC sit on buses already declared in the\n// template; only the drivers are needed here.\n",
   "features": {
     "board": {
       "name": "esp32s3",

@@ -1,39 +1,49 @@
-# Tasmota sul badge
+# Tasmota on the badge
 
-⚠️ Alcuni componenti del badge non sono supportati nativamente da Tasmota:
-servono una build su misura e qualche script Berry. Se non hai motivi per
-preferire Tasmota, parti da [ESPHome](../esphome/). ⚠️
+⚠️ Some parts of the badge aren't supported by Tasmota out of the box: it
+needs a custom build and a few Berry scripts. Unless you have a reason to
+prefer Tasmota, start with [ESPHome](../esphome/). ⚠️
 
-Detto questo, funziona: LED, tasti, display (anche in grafica), audio
-dall'altoparlante, microSD e batteria. Il lettore NFC viene rilevato, ma la
-lettura dei tag non è ancora stata provata. Il tasto BOOT non è stato provato.
+That said, it works: LEDs, buttons, display, audio from the speaker, microSD
+and battery. The NFC reader is detected, but reading tags hasn't been tested
+yet. Neither has the BOOT button.
 
-## Cosa c'è
+Two words that are easy to mix up here:
 
-- [`romhack-badge-template.json`](romhack-badge-template.json): il template dei GPIO;
-- [`aw9523.be`](aw9523.be): driver per l'expander (tasti, alimentazioni, reset del display, microSD);
-- [`es8156.be`](es8156.be): configura il DAC audio, che Tasmota da solo non sa gestire;
-- [`autoexec.be`](autoexec.be): parte all'avvio e carica tutto il resto;
-- [`display.ini`](display.ini): il descrittore del display;
-- [`grafica.be`](grafica.be) e [`schermo.be`](schermo.be): una schermata di stato, in grafica o solo testo (facoltative);
-- [`build/`](build/): la configurazione per compilare il firmware.
+- the **display** is the hardware: the ILI9341 panel, driven by Tasmota's
+  uDisplay through `display.ini`;
+- the **status screen** is optional: a script that draws IP, Wi-Fi, battery
+  and so on on the display. There are two versions, one **with LVGL**
+  (graphics) and one **without LVGL** (text only).
 
-## Installazione
+## What's here
 
-Prima di tutto, **fai un backup** della flash: vedi [`../README.md`](../README.md).
+- [`romhack-badge-template.json`](romhack-badge-template.json): the GPIO template;
+- [`aw9523.be`](aw9523.be): driver for the expander (buttons, power rails, display reset, microSD);
+- [`es8156.be`](es8156.be): sets up the audio DAC, which Tasmota can't do on its own;
+- [`autoexec.be`](autoexec.be): runs at boot and loads everything else;
+- [`display.ini`](display.ini): the display descriptor;
+- [`status-lvgl.be`](status-lvgl.be): the status screen with LVGL (optional);
+- [`status-no-lvgl.be`](status-no-lvgl.be): the status screen without LVGL, text only (optional);
+- [`build/`](build/): the configuration to compile the firmware, with or without LVGL.
 
-1. **Il firmware.** Quello ufficiale non ha né l'audio né il lettore NFC: va
-   compilato con TasmoCompiler, come spiegato in [`build/`](build/). Su un
-   badge da zero, installa prima il Tasmota ufficiale per ESP32-S3 nella
-   variante `qio_opi` e poi aggiornalo con il binario compilato
-   (*Firmware Upgrade*).
-2. **Il template.** In *Configurazione > Configura template* incolla il
-   contenuto di `romhack-badge-template.json`, salva e attiva il modulo.
-3. **I file.** Da *Console > Gestione file*, sulla FlashFS, carica
-   `autoexec.be`, `aw9523.be`, `display.ini`, `es8156.be` e, se vuoi la
-   schermata di stato, `grafica.be` e `schermo.be`. `autoexec.be` usa la
-   grafica se il firmware ha LVGL, altrimenti il testo.
-4. **Una volta sola**, nella console, un comando alla volta:
+## Installing
+
+First of all, **make a backup** of the flash: see [`../README.md`](../README.md).
+
+1. **The firmware.** The official one has neither audio nor the NFC reader:
+   compile it with TasmoCompiler as explained in [`build/`](build/), with
+   LVGL (recommended) or without. On a blank badge, install the official
+   Tasmota for ESP32-S3, `qio_opi` variant, first, then update it with your
+   build (*Firmware Upgrade*).
+2. **The template.** In *Configuration > Configure Template* paste the
+   content of `romhack-badge-template.json`, save and activate it.
+3. **The files.** From *Consoles > Manage File system*, on the FlashFS,
+   upload `autoexec.be`, `aw9523.be`, `display.ini`, `es8156.be` and, if you
+   want the status screen, `status-lvgl.be` and `status-no-lvgl.be`.
+   `autoexec.be` loads the LVGL one if your build has LVGL, the other one
+   otherwise.
+4. **Once**, in the console, one command at a time:
 
    ```
    DisplayModel 17
@@ -43,69 +53,68 @@ Prima di tutto, **fai un backup** della flash: vedi [`../README.md`](../README.m
    Restart 1
    ```
 
-   `DisplayModel 17` riavvia il badge: aspetta che torni prima di dare il
-   comando successivo, e non metterlo in un `Backlog`.
+   `DisplayModel 17` restarts the badge: wait for it to come back before the
+   next command, and don't put it in a `Backlog`.
 
-Dopo il riavvio dovresti vedere la schermata di stato con l'IP del badge. Per
-una prova veloce:
+After the restart you should see the status screen with the badge's IP. For
+a quick test:
 
 ```
 Backlog Power1 on; Color 0000FF
-I2SRtttl prova:d=8,o=5,b=160:c,e,g,c6
+I2SRtttl test:d=8,o=5,b=160:c,e,g,c6
 ```
 
-LED blu e quattro note dall'altoparlante.
+Blue LEDs and four notes from the speaker.
 
-## Nell'uso
+## Using it
 
-- `Power1` sono i LED, `Power2` lo schermo; `DisplayDimmer` regola la luce
-  dello schermo.
-- I tasti arrivano come eventi `Badge#Key=<n>`, da usare nelle regole. `n` è il
-  pin dell'expander: 0 = B, 1 = PLAY, 2 = DESTRA, 3 = GIÙ, 5 = SINISTRA,
-  6 = SU, 8 = PREV, 9 = A. Ad esempio:
+- `Power1` is the LEDs, `Power2` is the display (its backlight);
+  `DisplayDimmer` sets the display brightness.
+- Buttons come in as `Badge#Key=<n>` events, for rules. `n` is the expander
+  pin: 0 = B, 1 = PLAY, 2 = RIGHT, 3 = DOWN, 5 = LEFT, 6 = UP, 8 = PREV,
+  9 = A. For example:
 
   ```
   Rule1 ON Badge#Key=0 DO Power1 TOGGLE ENDON
   Rule1 1
   ```
 
-- Dalla console Berry: `badge.keys()`, `badge.sd_present()`, `badge.amp(true)`,
-  `codec.volume(80)`, `codec.mute(true)`.
-- Dopo aver tolto corrente, il badge **si riavvia una volta da solo** dopo una
-  trentina di secondi. È voluto: vedi sotto.
+- From the Berry console: `badge.keys()`, `badge.sd_present()`,
+  `badge.amp(true)`, `codec.volume(80)`, `codec.mute(true)`,
+  `status_screen.stop()` / `status_screen.start()`.
+- After a power cycle the badge **restarts once by itself**, about thirty
+  seconds after power-on. That's on purpose: see below.
 
-## Note
+## Notes
 
-**Il riavvio all'accensione.** Display e lettore NFC dipendono dall'expander,
-ma i loro driver partono prima degli script. Dopo un riavvio normale non è un
-problema, perché l'expander ricorda lo stato; dopo aver tolto corrente invece
-riparte da zero. Per questo `autoexec.be`, quando il badge si accende da
-spento, sistema l'expander e riavvia una volta.
+**The restart at power-on.** The display and the NFC reader depend on the
+expander, but their drivers start before the scripts. After a normal restart
+that's fine, because the expander remembers its state; after a power cycle it
+starts from scratch. So when the badge powers up from off, `autoexec.be` sets
+up the expander and restarts once.
 
-**Il display.** `display.ini` parte dal descrittore ILI9341 di Tasmota, con il
-reset disattivato (lo gestisce `aw9523.be`), il clock a 40 MHz e
-l'orientamento giusto per il badge (MADCTL `0xE8`). Due cose da sapere:
-`DisplayRotate` non funziona, perché l'orientamento si sceglie solo nel
-descrittore; e i colori di `DisplayText` vanno in RGB565 decimale (rosso
-`63488`, bianco `65535`).
+**The display.** `display.ini` starts from Tasmota's ILI9341 descriptor, with
+the reset disabled (`aw9523.be` handles it), the clock at 40 MHz and the right
+orientation for the badge (MADCTL `0xE8`). Two things to know: `DisplayRotate`
+doesn't work, the orientation can only be set in the descriptor; and
+`DisplayText` colors are decimal RGB565 (red `63488`, white `65535`).
 
-**L'audio.** Il guadagno va salvato con `I2SConfig`: con `I2SGain` torna a 10
-(quasi muto) al riavvio. L'amplificatore si accende da solo quando suona
-qualcosa. Per le cuffie vedi [HARDWARE.md](../HARDWARE.md#cuffie).
+**Audio.** Save the gain with `I2SConfig`: set with `I2SGain` it goes back to
+10 (almost silent) after a restart. The amplifier turns on by itself when
+something plays. For headphones see [HARDWARE.md](../HARDWARE.md#headphones).
 
-**Il lettore NFC.** Tasmota lo cerca una volta sola all'avvio: se in quel
-momento non è alimentato, rinuncia fino al riavvio successivo. È l'altro
-motivo del riavvio all'accensione.
+**The NFC reader.** Tasmota looks for it only once, at boot: if it isn't
+powered at that moment, it gives up until the next restart. That's the other
+reason for the restart at power-on.
 
-**La batteria.** La tensione mostrata è una stima (lettura dell'ADC x 3,3 /
-4095 x 4,252): per un valore preciso va calibrata con un tester.
+**The battery.** The voltage shown is an estimate (ADC reading x 3.3 / 4095 x
+4.252): for an exact value, calibrate it once with a multimeter.
 
-**Usare il badge da remoto.** Dietro un tunnel (ngrok e simili) i comandi
-`/cm?cmnd=...` vengono rifiutati per il controllo del referer di Tasmota. Non
-serve disattivarlo: basta mandare come `Referer` l'indirizzo locale del
-badge.
+**Remote access.** Behind a tunnel (ngrok and the like) `/cm?cmnd=...`
+commands get rejected by Tasmota's referer check. No need to turn it off: just
+send the badge's local address as `Referer`.
 
 ```bash
-curl --user utente:password -H "Referer: http://192.168.1.50/" \
-     "https://<tuo-tunnel>/cm?cmnd=I2CScan"
+curl --user user:password -H "Referer: http://192.168.1.50/" \
+     "https://<your-tunnel>/cm?cmnd=I2CScan"
 ```

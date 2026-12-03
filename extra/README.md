@@ -1,49 +1,50 @@
-# Extra per il badge
+# Badge extras
 
-Usi alternativi del badge, per quando il camp è finito.
+Other things to do with the badge once the camp is over.
 
-## ESPHome e Tasmota
+## ESPHome and Tasmota
 
-ESPHome e Tasmota sono due firmware molto usati per i dispositivi domotici.
+ESPHome and Tasmota are two firmwares widely used for home automation
+devices.
 
-- **Tasmota** ha un approccio "monolitico": il firmware contiene già tutti i
-  driver, e quali usare si sceglie a runtime, di solito con un template. Per
-  questo badge non è l'ideale: alcuni componenti non sono supportati e
-  servono una build su misura e qualche script.
-- **ESPHome** fa il contrario: si compila un firmware specifico per il proprio
-  hardware. Conviene usare l'immagine Docker ufficiale, che espone una
-  dashboard web da cui si può anche flashare il badge direttamente dal browser.
+- **Tasmota** is "monolithic": the firmware already contains every driver and
+  you pick the ones you need at runtime, usually with a template. It's not a
+  great fit for this badge: some parts aren't supported, so it needs a custom
+  build and a few scripts.
+- **ESPHome** is the opposite: you compile a firmware made for your hardware.
+  The easiest way is the official Docker image, which gives you a web
+  dashboard that can also flash the badge straight from the browser.
 
-Sono stati provati entrambi sul badge. Se non hai preferenze, parti da ESPHome.
+Both have been tested on the badge. If you don't have a preference, start with
+ESPHome.
 
 | | [ESPHome](esphome/) | [Tasmota](tasmota/) |
 |---|---|---|
-| Configurazione | file YAML, si ricompila a ogni modifica | dalla console web, al volo |
-| Display, LED, tasti, microSD, batteria | sì | sì |
-| Lettore NFC | sì, legge l'UID dei tag | rilevato, lettura dei tag non ancora provata |
-| Altoparlante | sì | sì |
-| Cuffie | vedi [HARDWARE.md](HARDWARE.md#cuffie) | vedi [HARDWARE.md](HARDWARE.md#cuffie) |
+| Configuration | YAML file, recompile on every change | from the web console, on the fly |
+| Display, LEDs, buttons, microSD, battery | yes | yes |
+| NFC reader | yes, reads tag UIDs | detected, reading tags not tested yet |
+| Speaker | yes | yes |
+| Headphones | see [HARDWARE.md](HARDWARE.md#headphones) | see [HARDWARE.md](HARDWARE.md#headphones) |
 
-Pinout e note sull'hardware, valide per qualsiasi firmware:
-[HARDWARE.md](HARDWARE.md).
+Pinout and hardware notes, valid for any firmware: [HARDWARE.md](HARDWARE.md).
 
-## Prima di flashare: fai un backup
+## Before flashing: make a backup
 
-Entrambi **sovrascrivono tutto il firmware del badge**, compresi la chiave del
-firmware originale e il tuo badge-id. Fai prima un dump completo della flash,
-ad esempio con:
+Both **overwrite the whole badge firmware**, including the original
+firmware's key and your badge-id. Dump the whole flash first, for example
+with:
 
 ```bash
 esptool read-flash 0x0 0x1000000 backup-badge.bin
 ```
 
-Per tornare indietro:
+To go back:
 
 ```bash
-# il tuo badge esattamente com'era, chiave e badge-id compresi
+# your badge exactly as it was, key and badge-id included
 esptool write-flash 0x0 backup-badge.bin
 
-# oppure il firmware ufficiale, anche lui un'immagine da 16 MiB
+# or the official firmware, also a full 16 MiB image
 curl -O https://badge.romhack.io/firmware/firmware.bin
 esptool write-flash 0x0 firmware.bin
 ```

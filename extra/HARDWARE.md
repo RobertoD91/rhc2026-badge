@@ -1,129 +1,149 @@
-# Hardware del badge
+# Badge hardware
 
-Pinout e note utili per chi vuole scrivere un firmware per il badge. Le fonti
-sono il devicetree
+Pinout and notes for anyone writing firmware for the badge. Sources: the
+devicetree
 ([`romhack,1.0.dts`](../firmware/tactility/Devices/romhack2026-badge/romhack,1.0.dts)),
-lo [schematico](../hardware/SCHEMATIC.pdf) e il codice del firmware. Dove la
-[tabella del board](../firmware/tactility/Devices/romhack2026-badge/docs/README.md)
-non è d'accordo, ha ragione il devicetree (vedi [in fondo](#discrepanze)).
+the [schematic](../hardware/SCHEMATIC.pdf) and the firmware code. Where the
+[board's pin table](../firmware/tactility/Devices/romhack2026-badge/docs/README.md)
+disagrees, the devicetree is right (see [the end](#discrepancies)).
 
-Tutto quello che segue è stato verificato sul badge, con ESPHome o con Tasmota.
+Everything below has been checked on a real badge, with ESPHome or Tasmota.
 
-## Sistema
+## System
 
-ESP32-S3 con 16 MB di flash quad SPI e 8 MB di PSRAM **ottale** (per Tasmota
-serve quindi la variante `qio_opi`). Display ILI9341 320x240 su SPI.
+ESP32-S3 with 16 MB of quad SPI flash and 8 MB of **octal** PSRAM (so on
+Tasmota you need the `qio_opi` variant). ILI9341 320x240 display over SPI.
 
-## GPIO
+## GPIOs
 
-| Pin | Funzione |
+| Pin | Function |
 |---|---|
-| GPIO0 | tasto BOOT, che fa anche da NEXT |
-| GPIO3 | 22 LED WS2812 (ordine GRB) |
-| GPIO4 / 5 / 7 | microSD CLK / CMD / D0 (SDMMC a 1 bit) |
-| GPIO6 | batteria, ADC1 canale 5 |
+| GPIO0 | BOOT button, also used as NEXT |
+| GPIO3 | 22 WS2812 LEDs (GRB order) |
+| GPIO4 / 5 / 7 | microSD CLK / CMD / D0 (1-bit SDMMC) |
+| GPIO6 | battery, ADC1 channel 5 |
+| GPIO8 | interrupt line of the AW9523B expander |
 | GPIO9 | display DC |
 | GPIO10 | I2S MCLK |
 | GPIO11 / 12 / 13 | SPI2 MOSI / SCLK / MISO |
 | GPIO15 | SPI2 CS, display |
 | GPIO16 / 17 | I2C SCL / SDA |
-| GPIO21 | retroilluminazione, PWM |
+| GPIO21 | display backlight, PWM |
 | GPIO43 | I2S BCLK |
-| GPIO44 | SPI2 CS, lettore NFC |
+| GPIO44 | SPI2 CS, NFC reader |
 | GPIO45 | I2S data out |
 | GPIO46 | I2S word select |
 
-Sul bus I2C ci sono l'expander AW9523B (`0x58`) e il DAC audio ES8156
+The I2C bus has the AW9523B expander (`0x58`) and the ES8156 audio DAC
 (`0x08`).
 
-GPIO0, 3, 45 e 46 sono pin di strapping: il badge li usa comunque, e ESPHome
-lo fa notare a ogni compilazione.
+GPIO0, 3, 45 and 46 are strapping pins: the badge uses them anyway, and
+ESPHome points it out on every build.
 
-La batteria passa da un partitore: tensione della cella = tensione al pin x
-4,252.
+The battery goes through a divider: cell voltage = pin voltage x 4.252.
 
-## L'expander AW9523B
+The other ESP32-S3 GPIOs (1, 2, 18, 38-42, 47, 48) go to the display's 50-pin
+connector, for its parallel RGB interface, which isn't used here. There are no
+free GPIOs on a header.
 
-Qui c'è quasi tutto quello che non sta sui GPIO: otto tasti, il reset del
-display, il rilevamento della microSD e tutte le alimentazioni. Senza un
-driver per l'expander i LED non si accendono, il display resta in reset e il
-lettore NFC non è alimentato.
+## Connectors
 
-I pin sono numerati `0..15`: `0..7` sono P0.0..P0.7, `8..15` sono P1.0..P1.7.
+| | Type | What |
+|---|---|---|
+| J1 | JST SH 4-pin, 1 mm | I2C: 1 GND, 2 3V3, 3 SCL, 4 SDA |
+| J6 | JST SH 2-pin, 1 mm | speaker |
+| P1 | JST PH 2-pin, 2 mm | battery |
+| J2 | test pads | debug UART: GND, TX (GPIO43), RX (GPIO44), 3V3, VIN |
 
-| Pin | Funzione |
+J1 looks like a Qwiic/STEMMA QT port, but **SDA and SCL are swapped**
+compared to the standard (Qwiic is 3 = SDA, 4 = SCL): a stock Qwiic cable
+won't work as is. The bus is the same one used by the expander and the DAC.
+
+The debug UART pins are shared: TX with the I2S bit clock, RX with the NFC
+reader's chip select.
+
+## The AW9523B expander
+
+Most of what isn't on a GPIO is here: eight buttons, the display reset, the
+microSD card detect and all the power rails. Without a driver for the
+expander the LEDs stay off, the display stays in reset and the NFC reader has
+no power.
+
+Pins are numbered `0..15`: `0..7` are P0.0..P0.7, `8..15` are P1.0..P1.7.
+
+| Pin | Function |
 |---|---|
-| 0 | tasto B (conferma) |
-| 1 | tasto PLAY |
-| 2 | tasto DESTRA |
-| 3 | tasto GIÙ |
-| 5 | tasto SINISTRA |
-| 6 | tasto SU |
-| 7 | spegnimento dell'amplificatore (attivo basso) |
-| 8 | tasto PREV |
-| 9 | tasto A (indietro) |
-| 10 | boost 5V |
-| 11 | microSD inserita (bassa = inserita) |
-| 12 | alimentazione lettore NFC (50 ms per partire) |
-| 14 | reset del display |
-| 15 | alimentazione dei LED (serve il boost acceso) |
+| 0 | button B (confirm) |
+| 1 | button PLAY |
+| 2 | button RIGHT |
+| 3 | button DOWN |
+| 5 | button LEFT |
+| 6 | button UP |
+| 7 | amplifier shutdown (active low) |
+| 8 | button PREV |
+| 9 | button A (back) |
+| 10 | 5V boost |
+| 11 | microSD inserted (low = inserted) |
+| 12 | NFC reader power (needs 50 ms to start) |
+| 14 | display reset |
+| 15 | LED power (needs the boost on) |
 
-I tasti sono attivi bassi. I pin 4 e 13 non sono collegati.
+Buttons are active low. Pins 4 and 13 aren't connected. The expander's
+interrupt output goes to GPIO8, but neither the original firmware nor the
+configurations here use it: they poll the buttons.
 
-Tre cose che fanno perdere tempo a chi scrive un driver:
+Three things that cost time when writing a driver:
 
-- nel registro di configurazione `1` vuol dire **ingresso**, al contrario di
-  quasi tutti gli altri expander;
-- P0 parte in open-drain: per pilotare un'uscita va messo in push-pull (bit 4
-  del registro `0x11`);
-- l'expander **mantiene i registri dopo un riavvio software** e li perde solo
-  togliendo corrente. Un firmware può quindi funzionare dopo un `restart` e
-  non dopo aver staccato la batteria.
+- in the configuration registers `1` means **input**, the opposite of most
+  other expanders;
+- P0 starts as open-drain: to drive an output it has to be switched to
+  push-pull (bit 4 of register `0x11`);
+- the expander **keeps its registers across a software restart** and only
+  loses them on a power cycle. So a firmware can work after a `restart` and
+  fail after the battery has been disconnected.
 
-L'ordine delle alimentazioni conta: prima il boost 5V, poi il rail dei LED e
-l'amplificatore, che ne dipendono.
+Power order matters: first the 5V boost, then the LED rail and the amplifier,
+which depend on it.
 
-## Lettore NFC
+## NFC reader
 
-La BOM dice Ci522, ma il chip si comporta in tutto e per tutto come un NXP
-MFRC522 v2.0 (`VersionReg = 0x92`). Va bene qualsiasi driver MFRC522, su SPI2
-con CS su GPIO44, alimentato dal pin 12 dell'expander. Condivide il bus con il
-display senza problemi.
+The BOM says Ci522, but the chip behaves exactly like an NXP MFRC522 v2.0
+(`VersionReg = 0x92`). Any MFRC522 driver works, on SPI2 with CS on GPIO44,
+powered by expander pin 12. It shares the bus with the display without
+problems.
 
 ## Audio
 
-Il DAC ES8156 manda l'uscita destra all'amplificatore dell'altoparlante e
-tutte e due le uscite al jack, direttamente, senza amplificatore per cuffie.
-Quindi:
+The ES8156 DAC sends its right output to the speaker amplifier, and both
+outputs straight to the headphone jack, with no headphone amplifier. So:
 
-- l'altoparlante è mono e suona **solo il canale destro**;
-- in cuffia si sente il livello di linea, e i condensatori da 22 uF tagliano
-  un po' di bassi.
+- the speaker is mono and plays **only the right channel**;
+- the headphones get line level, and the 22 uF coupling capacitors cut some
+  bass.
 
-Il badge non ha microfono.
+The badge has no microphone.
 
-### Cuffie
+### Headphones
 
-Con le **cuffie con microfono** (spinotto a quattro poli) in cuffia non si
-sente niente, con qualsiasi firmware.
+With **headsets that have a microphone** (4-pole plug) nothing comes out of
+the headphones, whatever the firmware.
 
-Misurando il jack con il tester, con le cuffie inserite, il ritorno comune
-delle cuffie non tocca la massa del badge: ci arriva solo passando per il
-microfono (~1,2 kohm). Così le cuffie sentono la differenza fra canale
-sinistro e destro, e visto che il badge suona in mono quella differenza è
-zero. Infatti silenziando un solo canale nel codec, le stesse cuffie suonano
-forte.
+Measuring the jack with a multimeter, headset plugged in, the headset's
+common return doesn't touch the badge's ground: it only reaches it through
+the microphone (~1.2 kohm). So the headset plays the difference between left
+and right, and since the badge plays mono that difference is zero. Indeed,
+muting just one channel in the DAC makes the same headset play loud.
 
-Con cuffie senza microfono dovrebbe funzionare, ma non è stato provato. Un
-rimedio software possibile è silenziare il canale sinistro, così
-l'altoparlante continua a funzionare.
+Headphones without a microphone should work, but haven't been tested. A
+possible software workaround is muting the left channel, which keeps the
+speaker working.
 
-## Discrepanze
+## Discrepancies
 
-Fra il devicetree e la tabella del board ci sono tre differenze:
+The devicetree and the board's pin table disagree in three places:
 
-- **word select dell'I2S**: la tabella dice GPIO44, ma quello è il CS del
-  lettore NFC. È GPIO46;
-- **clock del display**: il devicetree chiede 60 MHz, che l'ESP32-S3 non può
-  generare. Funzionano 80 MHz (ESPHome) e 40 MHz (Tasmota);
-- **MCLK dell'I2S**: GPIO10 manca nella tabella, ma serve.
+- **I2S word select**: the table says GPIO44, but that's the NFC reader's CS.
+  It's GPIO46;
+- **display clock**: the devicetree asks for 60 MHz, which the ESP32-S3 can't
+  generate. 80 MHz (ESPHome) and 40 MHz (Tasmota) both work;
+- **I2S MCLK**: GPIO10 is missing from the table, but it's needed.

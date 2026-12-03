@@ -90,8 +90,8 @@
   #undef USE_MI_ESP32
 #endif
 
-// --- badge RomHack Camp 2026 ---
-// Il lettore NFC e il codec audio stanno su bus gia' dichiarati nel
-// template; qui servono solo i driver.
+// --- RomHack Camp 2026 badge ---
+// The NFC reader and the audio DAC sit on buses already declared in the
+// template; only the drivers are needed here.
 
 #endif

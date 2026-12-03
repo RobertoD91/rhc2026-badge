@@ -1,86 +1,80 @@
 # ---------------------------------------------------------------------------
-# autoexec.be - eseguito da Tasmota a ogni avvio
+# autoexec.be - run by Tasmota at every boot
 #
-# Va caricato nel filesystem flash del badge con questo nome esatto: e' quello
-# che l'interprete Berry cerca all'avvio.
+# Upload it to the badge's flash filesystem with exactly this name: it's the
+# file the Berry interpreter looks for at startup.
 #
-# IL PROBLEMA DI FONDO: TRE COSE ALL'AVVIO NON SONO IN ORDINE
+# THE BOOT ORDER PROBLEM
 #
-# Il reset del display (P1.6) e l'alimentazione del lettore NFC (P1.4) stanno
-# sull'expander AW9523B, che solo questo file sa pilotare. Ma i driver di
-# Tasmota partono PRIMA di questo file. Dal log d'avvio del badge:
+# The display reset (P1.6) and the NFC reader power (P1.4) live on the
+# AW9523B expander, which only these scripts know how to drive. But Tasmota's
+# drivers start BEFORE this file. From the badge's boot log:
 #
 #   00:00:00.651  DSP: ILI9341 initialized
 #   00:00:00.776  MFR: RC522 Rfid Reader detected ...
-#   00:00:00.826  AW9523: inizializzato              <- questo file
+#   00:00:00.826  AW9523: initialized              <- this file
 #
-# Quindi i due driver trovano l'expander com'era al giro precedente.
+# So both drivers find the expander as it was left by the previous run.
 #
-# - Su un RIAVVIO SOFTWARE va bene, perche' l'AW9523B **mantiene i registri**
-#   ("The expander clears its configuration only on a power cycle", dal
-#   firmware originale): il reset e' gia' rilasciato e il rail gia' acceso.
-# - A CORRENTE TOLTA no: l'expander riparte da zero, e i driver sondano un
-#   pannello e un lettore che non sono pronti.
+# - After a SOFTWARE RESTART that's fine: the AW9523B **keeps its registers**
+#   ("The expander clears its configuration only on a power cycle", from the
+#   original firmware), so the reset is already released and the rail is on.
+# - After a POWER CYCLE it isn't: the expander starts from scratch, and the
+#   drivers probe a panel and a reader that aren't ready.
 #
-# Ne' uDisplay ne' il driver RC522 hanno un comando per ripetere
-# l'inizializzazione dall'esterno. (Per il display sembrava esserci,
-# `DisplayText [i]`, ma su un TFT rifa' solo rotazione, colori e
-# fillScreen: non rimanda la sequenza al controller. Verificato nel
-# sorgente, uDisplay::DisplayInit.)
+# Neither uDisplay nor the RC522 driver can be told to initialise again from
+# outside (`DisplayText [i]` on a TFT does not resend the init sequence).
 #
-# LA SOLUZIONE: dopo un avvio a freddo, si sistema l'expander e si riavvia UNA
-# volta. Al secondo giro l'expander ha gia' tutto a posto quando i driver
-# partono. Dopo un riavvio software questo blocco non fa niente, quindi non
-# c'e' rischio di ciclo.
+# THE FIX: after a cold boot, set up the expander and restart ONCE. On the
+# second run the expander is ready before the drivers start. After a software
+# restart this block does nothing, so there's no restart loop.
 #
-# PROVATO (dicembre 2026): riacceso senza USB dopo ore spento, il badge ha
-# riavviato una volta da solo ("Software reset CPU" a 34 s dall'avvio) e
-# poi il display ha funzionato.
+# Tested: powered on from battery after hours off, the badge restarted once by
+# itself (~30 s after power-on) and then the display and NFC reader worked.
 # ---------------------------------------------------------------------------
 
-# L'expander: alimentazioni e tasti. NON tocca il reset del display: lo forza
-# solo alto (rilasciato). Deve stare per primo.
+# The expander: power rails and buttons. It never asserts the display reset,
+# it only forces it high (released). Must come first.
 load("aw9523.be")
 
-# Si scrive `global.badge` e non `badge`: Berry **compila tutto il file prima
-# di eseguirne la prima riga**, e in quel momento la globale `badge` non esiste
-# ancora - la crea `aw9523.be`, che gira dopo. Con `badge.rfid(true)` l'avvio
-# fallisce con "syntax_error - 'badge' undeclared" e non viene eseguito NIENTE
-# di questo file.
+# `global.badge`, not `badge`: Berry **compiles the whole file before running
+# its first line**, and at that point the global `badge` doesn't exist yet -
+# `aw9523.be` creates it when it runs. With `badge.rfid(true)` the whole file
+# fails with "syntax_error - 'badge' undeclared" and NOTHING in it runs.
 import global
 import string
 
-# Alimentazione del lettore NFC, con i 50 ms di startup del devicetree.
+# NFC reader power, with the 50 ms startup from the devicetree.
 global.badge.rfid(true)
 
-# Avvio a freddo -> un riavvio, perche' i driver ritrovino l'expander pronto.
-var motivo = ""
+# Cold boot -> one restart, so the drivers find the expander ready.
+var reason = ""
 var st = tasmota.cmd("Status 1", true)
 if isinstance(st, map) && st.contains("StatusPRM")
-  motivo = st["StatusPRM"]["RestartReason"]
+  reason = st["StatusPRM"]["RestartReason"]
 end
-if string.find(string.tolower(motivo), "power on") >= 0
-  print("BADGE: avvio a freddo (" + motivo + "), riavvio una volta per display e NFC")
+if string.find(string.tolower(reason), "power on") >= 0
+  print("BADGE: cold boot (" + reason + "), restarting once for display and NFC")
   tasmota.cmd("Restart 1", true)
 end
 
-# Il codec audio. Serve un firmware con USE_I2S_AUDIO (le configurazioni di
-# build/ ce l'hanno) e una volta sola `I2SConfig {"Tx":{"SlotConfig":2,"Gain":80}}`,
-# vedi README.md. Se il codec non risponde il file lo dice e basta.
+# The audio DAC. Needs a build with USE_I2S_AUDIO (the configurations in
+# build/ have it) and, once, `I2SConfig {"Tx":{"SlotConfig":2,"Gain":80}}`:
+# see README.md. If the DAC doesn't answer, the script just says so.
 load("es8156.be")
 
-# La schermata di stato: IP, Wi-Fi, batteria, temperatura, memoria, ultimo
-# tag NFC. In grafica (grafica.be) se il firmware ha LVGL, altrimenti solo
-# testo (schermo.be). Facoltativa: se i file non ci sono, non succede niente.
+# The status screen (IP, Wi-Fi, battery, temperature, memory, last NFC tag),
+# optional. With LVGL in the firmware it loads status-lvgl.be, otherwise the
+# text-only status-no-lvgl.be. If the files aren't there, nothing happens.
 import path
-var ha_lvgl = false
+var has_lvgl = false
 try
   import lv
-  ha_lvgl = true
+  has_lvgl = true
 except ..
 end
-if ha_lvgl && path.exists("grafica.be")
-  load("grafica.be")
-elif path.exists("schermo.be")
-  load("schermo.be")
+if has_lvgl && path.exists("status-lvgl.be")
+  load("status-lvgl.be")
+elif path.exists("status-no-lvgl.be")
+  load("status-no-lvgl.be")
 end

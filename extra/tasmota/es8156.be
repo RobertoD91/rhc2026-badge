@@ -1,52 +1,38 @@
 # ---------------------------------------------------------------------------
-# ES8156 per il badge RomHack Camp 2026, in Berry
+# ES8156 audio DAC driver for the RomHack Camp 2026 badge, in Berry
 #
-# PERCHE' ESISTE QUESTO FILE
+# Tasmota can do I2S, but the badge's DAC has to be **configured over I2C**
+# before it makes any sound, and Tasmota has no ES8156 driver it actually
+# uses. Without this file the I2S data goes out and the speaker stays silent.
 #
-# Tasmota sa parlare I2S, ma il codec audio del badge va **configurato via
-# I2C** prima di emettere un suono, e un driver ES8156 in Tasmota non c'e'.
-# Finche' nessuno lo scrive, dall'I2S escono i dati e dall'altoparlante non
-# esce niente. Stessa situazione dell'AW9523B, stessa soluzione: Berry.
+# Tested on the badge: I2SRtttl melodies and I2SSay speech come out of the
+# speaker. The register sequence is the one from ESPHome's `es8156` driver,
+# cross-checked against Espressif's esp_codec_dev: same values, same order.
 #
-# STATO: **PROVATO sul badge (dicembre 2026).** Dall'altoparlante si sentono
-# le melodie di I2SRtttl e la voce di I2SSay. La sequenza di registri e'
-# quella del driver `es8156` di ESPHome, ricontrollata registro per registro
-# anche contro il driver Espressif (esp_codec_dev): stessi valori, stesso
-# ordine.
+# It also needs:
+#   1. a Tasmota build with `USE_I2S_AUDIO` (the official one doesn't have it,
+#      `I2SGain` answers `Unknown`; the builds from build/ do);
+#   2. the amplifier on: `badge.amp(true)` from `aw9523.be`. This file does it
+#      by itself around every sound (see `audio()` below).
 #
-# E ANCHE SE FUNZIONA, DA SOLO NON BASTA
+# USAGE
+#   1. upload this file to the Tasmota filesystem
+#   2. in `autoexec.be`, AFTER the aw9523.be line:  load("es8156.be")
+#   3. once, from the console (the I2S config is only read at boot):
+#        I2SConfig {"Tx":{"SlotConfig":2,"Gain":80}}
+#        Restart 1
+#      SlotConfig 2 is the "Philips" I2S format this file sets the DAC to.
+#      The gain defaults to 10, almost silent; set it in I2SConfig, because
+#      `I2SGain 80` goes back to 10 after a restart.
 #
-# Questo file accende e configura il codec. Perche' si senta un suono
-# servono altre due cose:
-#
-#   1. l'amplificatore acceso: `badge.amp(true)` da `aw9523.be`, che accende
-#      anche il boost 5V da cui l'FM8002A dipende;
-#   2. **un binario Tasmota compilato con `USE_I2S_AUDIO`**. Il binario
-#      ufficiale non ce l'ha (`I2SGain` risponde `Unknown`); quello
-#      compilato con la configurazione di build/ si'.
-#
-# USO
-#   1. carica il file nel filesystem di Tasmota
-#   2. in `autoexec.be`, DOPO la riga di aw9523.be:  load("es8156.be")
-#   3. riavvia
-#
-# Lato Tasmota, una volta sola (la configurazione I2S si legge all'avvio):
-#   I2SConfig {"Tx":{"SlotConfig":2,"Gain":80}}
-#   Restart 1
-# SlotConfig 2 e' il formato I2S "Philips", come qui. Il guadagno parte da
-# 10, quasi muto, e va messo in I2SConfig: con `I2SGain 80` al riavvio torna
-# 10 (provato).
-# Il driver di Tasmota parla sempre I2S semplice, da master, con MCLK a
-# 256 x fs sul GPIO10: il codec lo configura solo questo file.
-#
-# Per sentire qualcosa senza file:
+# To hear something without any file:
 #   I2SRtttl beep:d=4,o=5,b=120:a,p,a6
 #   I2SSay hello
 #
-# Dalla consolle Berry:
-#   codec.volume(80)     volume in percentuale (100 = 0 dB)
-#   codec.mute(true)     silenzia / riattiva
-#   codec.dump()         rilegge i registri chiave, per vedere se e' vivo
+# From the Berry console:
+#   codec.volume(80)     volume in percent (100 = 0 dB)
+#   codec.mute(true)     mute / unmute
+#   codec.dump()         read back the key registers, to see if it's alive
 # ---------------------------------------------------------------------------
 
 import global
@@ -56,65 +42,63 @@ var ES_ADDR = 0x08
 class ES8156
   var w
 
-  # La sequenza di avvio, registro per registro. Ogni riga ha il suo perche'
-  # accanto: sono stati copiati dal driver ESPHome e valgono piu' dei numeri.
+  # Init sequence, register by register (from ESPHome's es8156 driver).
   static INIT = [
-    # REG02 MODE CONFIG 1: bit 2 SOFT_MODE_SEL = 1, cioe' volume e mute si
-    # controllano via I2C invece che dai piedini.
+    # REG02 MODE CONFIG 1: bit 2 SOFT_MODE_SEL = 1, volume and mute are
+    # controlled over I2C instead of by pins.
     [0x02, 0x04],
-    # REG20/21/23: catena analogica, livello di bias ~120%, VMID a VDDA/2.
+    # REG20/21/23: analog chain, ~120% bias, VMID at VDDA/2.
     [0x20, 0x2A],
     [0x21, 0x3C],
-    # REG22: modalita' LINE OUT (HPSW = 0), uscita non silenziata.
-    # Sul badge va bene cosi': il jack cuffie prende le uscite di linea
-    # direttamente, e HPCOM non e' cablato. Vedi ../HARDWARE.md.
+    # REG22: LINE OUT mode (HPSW = 0), output not muted. Right for the badge:
+    # the headphone jack takes the line outputs directly and HPCOM isn't
+    # wired. See ../HARDWARE.md.
     [0x22, 0x00],
-    # REG24: VREFBUF, HPCOM e DACVRP in bassa potenza, DAC a potenza piena.
+    # REG24: VREFBUF, HPCOM and DACVRP in low power, DAC at full power.
     [0x24, 0x07],
     [0x23, 0x00],
-    # REG0A/0B: transizioni veloci della macchina a stati.
+    # REG0A/0B: fast state machine transitions.
     [0x0A, 0x01],
     [0x0B, 0x01],
-    # REG11: formato. Bit 2:0 = 0 -> I2S, bit 6:4 = 0 -> parola da 24 bit.
-    # Lo stream e' a 16 bit, che sarebbe 0x30; ESPHome lascia 0x00. Provati
-    # entrambi sotto Tasmota: si sente comunque, quindi si tiene 0x00.
+    # REG11: format. Bits 2:0 = 0 -> I2S, bits 6:4 = 0 -> 24-bit word.
+    # The stream is 16-bit, which would be 0x30; ESPHome uses 0x00. Both
+    # work under Tasmota, so 0x00 stays.
     [0x11, 0x00],
-    # REG19: equalizzatore spento.
+    # REG19: equalizer off.
     [0x19, 0x20],
-    # REG0D: convertitore parallelo-seriale.
+    # REG0D: parallel-to-serial converter.
     [0x0D, 0x14],
     [0x09, 0x00],
-    # REG18: instradamento stereo L->L, R->R, nessuna inversione.
-    # Nota per il badge: l'altoparlante prende solo ROUTP, quindi in
-    # altoparlante si sente il canale DESTRO. Volendo il mono su entrambi,
-    # qui va 0x20 (bit 5:4 = 2, cioe' R su tutti e due).
+    # REG18: stereo routing L->L, R->R, no inversion.
+    # On the badge the speaker only gets ROUTP, i.e. the RIGHT channel.
+    # For mono on both channels use 0x20 here (bits 5:4 = 2, R on both).
     [0x18, 0x00],
-    # REG08: tutti i clock interni abilitati.
+    # REG08: all internal clocks enabled.
     [0x08, 0x3F],
-    # REG00: reset digitale, poi macchina a stati accesa.
+    # REG00: digital reset, then state machine on.
     [0x00, 0x02],
     [0x00, 0x03],
-    # REG25: blocchi analogici alimentati.
+    # REG25: analog blocks powered up.
     [0x25, 0x20],
   ]
 
   def init()
     self.w = tasmota.wire_scan(ES_ADDR)
     if self.w == nil
-      print("ES8156: non trovato a 0x08. Controlla I2C su GPIO16/17 e il boost 5V.")
+      print("ES8156: not found at 0x08. Check I2C on GPIO16/17 and the 5V boost.")
       return
     end
     for p : self.INIT
       self.w.write(ES_ADDR, p[0], p[1], 1)
     end
     self.volume(90)
-    print("ES8156: inizializzato")
+    print("ES8156: initialized")
   end
 
-  # REG14: volume digitale, 0.5 dB per passo: 0x00 = -95.5 dB (muto),
-  # 0xBF = 0 dB, 0xFF = +32 dB. ESPHome mappa 0..100% su tutto 0..255, e
-  # cosi' sopra il 75% aggiunge guadagno e un audio a piena scala satura.
-  # Qui 100% = 0 dB e ogni punto vale 0.5 dB: 70% = -15 dB, 0 = muto.
+  # REG14: digital volume, 0.5 dB per step: 0x00 = -95.5 dB (mute),
+  # 0xBF = 0 dB, 0xFF = +32 dB. ESPHome maps 0..100% onto the whole 0..255,
+  # so above 75% it adds gain and a full-scale signal clips. Here 100% = 0 dB
+  # and each point is 0.5 dB: 70% = -15 dB, 0 = mute.
   def volume(pct)
     if self.w == nil return end
     if pct < 0 pct = 0 end
@@ -122,7 +106,7 @@ class ES8156
     self.w.write(ES_ADDR, 0x14, pct == 0 ? 0 : 0x5B + pct, 1)
   end
 
-  # REG13: i bit 1 e 2 silenziano i due canali.
+  # REG13: bits 1 and 2 mute the two channels.
   def mute(on)
     if self.w == nil return end
     var r = self.w.read(ES_ADDR, 0x13, 1)
@@ -134,21 +118,22 @@ class ES8156
     self.w.write(ES_ADDR, 0x13, r, 1)
   end
 
-  # Gancio del driver I2S di Tasmota: prima e dopo ogni suono (I2SPlay,
-  # I2SRtttl, I2SSay...) manda a Berry l'evento "audio" con cmd "power" e
-  # idx 1 o 0 (xdrv_42_0_i2s_audio_idf51.ino, I2SAudioPower). Qui accende
-  # l'amplificatore solo mentre suona: acceso a vuoto consuma e fischia.
+  # Hook from Tasmota's I2S driver: before and after every sound (I2SPlay,
+  # I2SRtttl, I2SSay...) it sends Berry the "audio" event with cmd "power"
+  # and idx 1 or 0 (xdrv_42_0_i2s_audio_idf51.ino, I2SAudioPower). The
+  # amplifier is only on while something plays: idle, it draws current and
+  # hisses.
   def audio(cmd, idx, payload, raw)
     if cmd == "power" && global.contains("badge")
       global.badge.amp(idx == 1)
     end
   end
 
-  # Rilegge qualche registro: serve a distinguere "il codec non risponde"
-  # da "risponde ma non esce audio", che sono due guasti diversi.
+  # Read back a few registers: tells "the DAC doesn't answer" apart from
+  # "it answers but no sound comes out".
   def dump()
     if self.w == nil
-      print("ES8156: nessun dispositivo")
+      print("ES8156: no device")
       return
     end
     for r : [0x00, 0x08, 0x13, 0x14, 0x22, 0x25]
@@ -159,7 +144,6 @@ end
 
 codec = ES8156()
 
-# Registrato come driver, cosi' riceve l'evento "audio" e accende e spegne
-# l'amplificatore da solo attorno a ogni suono. Fuori dai suoni resta spento;
-# a mano: `badge.amp(true)`.
+# Registered as a driver so it gets the "audio" event and switches the
+# amplifier on and off around every sound. To force it on: `badge.amp(true)`.
 tasmota.add_driver(codec)

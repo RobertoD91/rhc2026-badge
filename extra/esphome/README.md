@@ -1,81 +1,80 @@
-# ESPHome sul badge
+# ESPHome on the badge
 
-[`romhack-badge.yaml`](romhack-badge.yaml) è una configurazione ESPHome
-completa: display, LED, tasti, batteria, microSD, lettore NFC e altoparlante,
-tutto visibile in Home Assistant. Provata sul badge con ESPHome 2026.11.1;
-serve almeno la 2026.9.
+[`romhack-badge.yaml`](romhack-badge.yaml) is a complete ESPHome
+configuration: display, LEDs, buttons, battery, microSD, NFC reader and
+speaker, all exposed to Home Assistant. Tested on the badge with ESPHome
+2026.11.1; it needs at least 2026.9.
 
-Prima di flashare, **fai un backup**: vedi [`../README.md`](../README.md).
+Before flashing, **make a backup**: see [`../README.md`](../README.md).
 
-## Come si compila
+## Building it
 
-Copia `secrets.yaml.example` in `secrets.yaml` e mettici la tua rete Wi-Fi e
-una chiave API generata da te (il comando è nel file).
+Copy `secrets.yaml.example` to `secrets.yaml` and fill in your Wi-Fi and an
+API key you generate yourself (the command is in the file).
 
-Il modo più comodo è la dashboard di ESPHome in Docker:
+The easiest way is the ESPHome dashboard in Docker:
 
 ```bash
 docker run --rm -p 6052:6052 -v "$PWD":/config ghcr.io/esphome/esphome dashboard /config
 ```
 
-Poi apri `http://localhost:6052` con Chrome o Edge: da *Install* puoi
-flashare il badge collegato via USB direttamente dal browser. Le volte dopo
-si aggiorna via Wi-Fi.
+Then open `http://localhost:6052` in Chrome or Edge: from *Install* you can
+flash the badge over USB straight from the browser. After that, updates go
+over Wi-Fi.
 
-Da riga di comando:
+From the command line:
 
 ```bash
 docker run --rm -it -v "$PWD":/config --device /dev/ttyACM0 \
   ghcr.io/esphome/esphome run romhack-badge.yaml
 ```
 
-## Cosa c'è in Home Assistant
+## What you get in Home Assistant
 
-- luci *LED* (con qualche effetto) e *Retroilluminazione*;
-- un sensore per ogni tasto, *MicroSD inserita*, *Tensione batteria*,
-  *Carica batteria*;
-- *Ultimo tag NFC*, con l'UID dell'ultimo tag letto;
-- il media player *Altoparlante* e due bottoni, *Prova altoparlante* e *Prova
-  cuffie*, che suonano una scala;
-- gli interruttori delle alimentazioni: *Boost 5V*, *Alimentazione LED*,
-  *Amplificatore*, *Alimentazione RFID*.
+- *LED* (with a few effects) and *Backlight* lights;
+- a sensor for each button, *MicroSD inserted*, *Battery voltage*, *Battery
+  level*;
+- *Last NFC tag*, with the UID of the last tag read;
+- the *Speaker* media player and two buttons, *Test speaker* and *Test
+  headphones*, that play a scale;
+- the power switches: *Boost 5V*, *LED power*, *Amplifier*, *RFID power*.
 
-Sul display c'è una pagina d'esempio, da cambiare a piacere nella lambda del
-blocco `display`.
+The display shows an example page; change it in the lambda of the `display`
+block.
 
-## Cose da sapere
+## Things to know
 
-**L'expander AW9523B non è nel core di ESPHome.** Viene da un
-[componente della comunità](https://github.com/jenscski/esphome-components),
-ed è quello da cui dipendono tasti, alimentazioni e reset del display.
-C'è una [richiesta aperta](https://github.com/esphome/feature-requests/issues/2263)
-per averlo ufficiale.
+**The AW9523B expander isn't in ESPHome core.** It comes from a
+[community component](https://github.com/jenscski/esphome-components), and
+the buttons, the power rails and the display reset all depend on it. There's
+an [open request](https://github.com/esphome/feature-requests/issues/2263) to
+make it official.
 
-**Le alimentazioni si accendono all'avvio, in ordine**: prima il boost 5V, poi
-LED e lettore NFC. Se il display resta nero, prova a commentare `reset_pin`
-nel blocco `display` o ad abbassare `data_rate` a `40MHz`.
+**Power rails come up at boot, in order**: 5V boost first, then LEDs and NFC
+reader. If the display stays black, try commenting out `reset_pin` in the
+`display` block, or lowering `data_rate` to `40MHz`.
 
-**La microSD** ha bisogno di alcuni componenti di ESP-IDF che ESPHome di solito
-esclude: sono già rimessi nel blocco `esp32:` del YAML (`fatfs`, `sdmmc`,
-`esp_driver_sdmmc` e `spiffs`).
+**The microSD** needs a few ESP-IDF components that ESPHome normally leaves
+out: they're already added back in the `esp32:` block (`fatfs`, `sdmmc`,
+`esp_driver_sdmmc` and `spiffs`).
 
-**Il lettore NFC** resta sempre alimentato, perché `rc522_spi` lo interroga di
-continuo. Legge l'UID dei tag, non i dati NDEF. Se non ti serve, metti
-`ALWAYS_OFF` su `sw_rfid`, commenta `rc522_spi` e risparmi batteria. In fondo
-al YAML c'è un blocco di diagnostica, commentato, che legge i registri del
-chip: utile se il lettore non risponde.
+**The NFC reader** is always powered, because `rc522_spi` polls it all the
+time. It reads tag UIDs, not NDEF data. If you don't need it, set `sw_rfid` to
+`ALWAYS_OFF`, comment out `rc522_spi` and save some battery. At the end of the
+YAML there's a commented-out diagnostics block that reads the chip's
+registers: handy if the reader doesn't answer.
 
-**L'audio**: l'amplificatore si accende da solo quando suona qualcosa.
-L'altoparlante è mono e prende solo il canale destro. Con le cuffie con
-microfono non si sente niente: è un limite del jack, spiegato in
-[HARDWARE.md](../HARDWARE.md#cuffie).
+**Audio**: the amplifier turns on by itself when something plays. The speaker
+is mono and only plays the right channel. With headsets that have a
+microphone nothing comes out: it's a limit of the jack, explained in
+[HARDWARE.md](../HARDWARE.md#headphones).
 
-**Gli aggiornamenti OTA** sono cifrati con la stessa chiave dell'API: per
-questo `ota: encryption:` è vuoto. Non sono ancora stati provati sul badge.
+**OTA updates** are encrypted with the same key as the API, which is why
+`ota: encryption:` is empty. They haven't been tested on the badge yet.
 
-**Il log** è a livello `INFO`, perché a `DEBUG` scorre troppo veloce per
-leggerlo. Se ti serve il debug di un componente, alza il livello globale e
-abbassa gli altri nel blocco `logger`.
+**Logging** is at `INFO`, because at `DEBUG` it scrolls too fast to read. To
+debug one component, raise the global level and lower the others in the
+`logger` block.
 
-A ogni compilazione ESPHome mostra qualche avviso (pin di strapping, tasti in
-polling, l'AP di fallback senza `captive_portal`): sono normali.
+Every build shows a few warnings (strapping pins, buttons in polling mode,
+fallback AP without `captive_portal`): they're expected.
