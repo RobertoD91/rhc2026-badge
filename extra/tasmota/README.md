@@ -1,5 +1,7 @@
 # Tasmota sul badge RomHack Camp 2026
 
+⚠️ Alcuni componenti de badge non sono nativamente supportati nelle build di Tasmota. Si consiglia di partire da ESPHome.⚠️
+
 Tutto il necessario per far girare [Tasmota](https://tasmota.github.io/docs/)
 sul badge: un template dei GPIO, tre script Berry, il descrittore del display
 e un firmware compilato su misura. **Provato sul badge**: funziona tutto quello
