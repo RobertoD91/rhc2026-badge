@@ -22,8 +22,8 @@
 #   1. l'amplificatore acceso: `badge.amp(true)` da `aw9523.be`, che accende
 #      anche il boost 5V da cui l'FM8002A dipende;
 #   2. **un binario Tasmota compilato con `USE_I2S_AUDIO`**. Il binario
-#      ufficiale non ce l'ha (`I2SGain` risponde `Unknown`); quello in
-#      build/ si'.
+#      ufficiale non ce l'ha (`I2SGain` risponde `Unknown`); quello
+#      compilato con la configurazione di build/ si'.
 #
 # USO
 #   1. carica il file nel filesystem di Tasmota

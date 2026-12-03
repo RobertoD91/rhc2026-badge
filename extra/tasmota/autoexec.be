@@ -64,8 +64,8 @@ if string.find(string.tolower(motivo), "power on") >= 0
   tasmota.cmd("Restart 1", true)
 end
 
-# Il codec audio. Serve un binario con USE_I2S_AUDIO (quelli di build/ ce
-# l'hanno) e una volta sola `I2SConfig {"Tx":{"SlotConfig":2,"Gain":80}}`,
+# Il codec audio. Serve un firmware con USE_I2S_AUDIO (le configurazioni di
+# build/ ce l'hanno) e una volta sola `I2SConfig {"Tx":{"SlotConfig":2,"Gain":80}}`,
 # vedi README.md. Se il codec non risponde il file lo dice e basta.
 load("es8156.be")
 

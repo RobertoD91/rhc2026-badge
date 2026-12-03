@@ -38,7 +38,7 @@ ricompilare, [ESPHome](../esphome/) e' la strada piu' semplice.
 | [`display.ini`](display.ini) | il descrittore uDisplay dell'ILI9341 |
 | [`grafica.be`](grafica.be) | facoltativo: schermata di stato in grafica, con LVGL |
 | [`schermo.be`](schermo.be) | facoltativo: la stessa schermata, solo testo, per la build senza LVGL |
-| [`build/`](build/) | il firmware su misura: come e' fatto e come si rifa' |
+| [`build/`](build/) | la configurazione per compilare il firmware su misura con TasmoCompiler |
 
 ## Installazione
 
@@ -46,8 +46,9 @@ ricompilare, [ESPHome](../esphome/) e' la strada piu' semplice.
 
 **Il binario ufficiale di Tasmota non basta**: non ha l'audio I2S
 (`USE_I2S_AUDIO`) ne' il lettore NFC (`USE_RC522`), e nessuno script puo'
-aggiungerli. Servono una delle due build di [`build/`](build/), compilate
-dallo stesso sorgente con la stessa configurazione:
+aggiungerli. Serve un firmware compilato su misura: in [`build/`](build/) ci
+sono le configurazioni per TasmoCompiler, in due varianti che differiscono
+solo per LVGL. I binari non sono nel repository, si compilano da li'.
 
 | | **Con LVGL (consigliata)** | Base |
 |---|---|---|
@@ -72,10 +73,11 @@ verrebbe vista; con `opi_opi` il badge non avvia.
 **Prima di tutto, un backup completo della flash**: vedi
 [`../README.md`](../README.md#prima-di-flashare-fai-un-backup).
 
-1. **Il firmware.** Da zero, via cavo, con l'immagine completa della build
-   scelta (istruzioni in [`build/README.md`](build/README.md)). Su un badge
-   che ha gia' Tasmota basta *Firmware Upgrade > Upgrade by file upload* con
-   l'immagine OTA. Poi la solita configurazione del Wi-Fi.
+1. **Il firmware.** Compila la variante scelta con TasmoCompiler
+   ([`build/README.md`](build/README.md)). Su un badge da zero, installa
+   prima il Tasmota ufficiale per ESP32-S3 nella variante `qio_opi` e
+   configura il Wi-Fi; poi, su un badge che ha gia' Tasmota, *Firmware
+   Upgrade > Upgrade by file upload* con il binario compilato.
 2. **Il template.** *Configurazione > Configura template*, incolla
    [`romhack-badge-template.json`](romhack-badge-template.json), salva e
    attiva il modulo (`Module 0`).
@@ -336,7 +338,7 @@ cuffie a microfono, restano mute: vedi
 
 ### Il lettore NFC
 
-Serve una build con `USE_RC522` (quelle di `build/` ce l'hanno). Il chip
+Serve un firmware con `USE_RC522` (le configurazioni di `build/` ce l'hanno). Il chip
 select e' GPIO44 (`RC522 CS` nel template), sullo stesso SPI2 del display;
 l'alimentazione, P1.4 dell'expander, la accende `autoexec.be`.
 

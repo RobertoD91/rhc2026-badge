@@ -8,7 +8,7 @@ Sono entrambi **provati sul badge**, non solo compilati.
 |---|---|---|
 | Si configura | con un file YAML, e si ricompila a ogni modifica | dalla consolle web, a caldo |
 | Si integra con | Home Assistant (API nativa) | Home Assistant, MQTT, HTTP |
-| Cosa serve | ESPHome 2026.9 o successivo | una build su misura (vedi `tasmota/build/`) e tre script Berry |
+| Cosa serve | ESPHome 2026.9 o successivo | un firmware da compilare con TasmoCompiler (configurazione in `tasmota/build/`) e tre script Berry |
 | Display | una pagina d'esempio, disegnata da una lambda nel YAML | schermata di stato pronta, in testo o in grafica (LVGL) |
 | LED, tasti, microSD, batteria | si' | si' |
 | Lettore NFC | si', legge l'UID | rilevato; lettura dei tag da provare |

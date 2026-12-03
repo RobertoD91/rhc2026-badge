@@ -2,7 +2,9 @@
 
 I binari ufficiali di Tasmota non hanno le due cose che servono di piu' sul
 badge: **l'audio I2S** (`USE_I2S_AUDIO`) e il **lettore NFC** (`USE_RC522`).
-Qui c'e' come e' stato compilato un firmware che le ha, in due varianti.
+Qui c'e' la configurazione per compilarsi un firmware che le ha, con
+[TasmoCompiler](https://github.com/benzino77/tasmocompiler), in due varianti.
+I binari non sono nel repository: si compilano da qui.
 
 | | **Con LVGL (consigliata)** | Base |
 |---|---|---|
@@ -10,7 +12,7 @@ Qui c'e' come e' stato compilato un firmware che le ha, in due varianti.
 | uDisplay, Berry, filesystem, microSD, WS2812 | si' | si' |
 | LVGL e HASPmota | **si'** | no |
 | Webcam, Matter, Zigbee, BLE | tolti | tolti |
-| Programma | 2334 kB su 2880 | 1665 kB su 2880 |
+| Programma, misurato | 2334 kB su 2880 | 1665 kB su 2880 |
 | Configurazione | [`tasmocompiler-payload-lvgl.json`](tasmocompiler-payload-lvgl.json) | [`tasmocompiler-payload.json`](tasmocompiler-payload.json) |
 
 Le due configurazioni differiscono solo per `"USE_LVGL"`. Lo spazio viene
@@ -18,64 +20,19 @@ dalle cose tolte: un badge senza telecamera non ha bisogno del driver della
 webcam, e senza i quattro blocchi tolti la partizione da 2880 kB ha posto per
 tutto il resto, LVGL compresa.
 
-## I binari
+Entrambe sono state compilate e **provate sul badge**, prima la base e poi,
+sopra, quella con LVGL.
 
-Le immagini compilate **non sono nel repository**: sono allegate alle
-[release del fork RobertoD91/rhc2026-badge](https://github.com/RobertoD91/rhc2026-badge/releases),
-oppure si rifanno con le istruzioni piu' sotto.
+| File | Cosa e' |
+|---|---|
+| [`tasmocompiler-payload-lvgl.json`](tasmocompiler-payload-lvgl.json) | la richiesta per l'API di TasmoCompiler, variante LVGL |
+| [`tasmocompiler-payload.json`](tasmocompiler-payload.json) | la stessa, variante base |
+| [`user_config_override.h`](user_config_override.h) | i `#define` che TasmoCompiler genera dal payload base, per chi compila con PlatformIO direttamente (per LVGL, al posto del blocco che fa `#undef USE_LVGL` metti `#define USE_LVGL`) |
+| [`platformio_override.ini`](platformio_override.ini) | l'ambiente PlatformIO, con la board giusta |
 
-| File | Dimensione | Per |
-|---|---|---|
-| `badge-lvgl-ota.bin` | 2334 kB | aggiornamento via web, variante LVGL |
-| `badge-lvgl-factory.bin` | 3230 kB | scrittura via cavo da zero, variante LVGL |
-| `badge-ota.bin` | 1665 kB | aggiornamento via web, variante base |
-| `badge-factory.bin` | 2561 kB | scrittura via cavo da zero, variante base |
+## Compilare
 
-```
-dadc893ce7d8371491c8a9da1a3e6f329fcafbb9ade9a683a1ced6a637d4e47e  badge-lvgl-ota.bin
-682bc5407ceb2c119b777b8ca5da352dae11302deadc03cba80f804ea69908a9  badge-lvgl-factory.bin
-3fb29aa2498b8acc8df0a0b0a60f34b317cc9811fc9b1a4c6edfe6a8c9f19f92  badge-ota.bin
-97d0be22b87308a2f659255a9af48bf8d72232a7d0e618c217afb4798ba946f0  badge-factory.bin
-```
-
-Stato: entrambe le immagini OTA sono **installate e provate** sul badge, prima
-la base e poi, sopra, quella con LVGL. Le immagini factory **non sono ancora
-state scritte via cavo** su un badge. `badge-factory.bin` e' quella generata
-dalla build; `badge-lvgl-factory.bin` invece e' stata **composta, non
-compilata**: vedi [sotto](#limmagine-factory-con-lvgl).
-
-## Installarlo
-
-**Via web**, su un badge che ha gia' Tasmota: *Firmware Upgrade > Upgrade by
-file upload*, con l'immagine `-ota`. Il badge riavvia con impostazioni,
-template e file intatti. Cosi' si passa anche da una variante all'altra.
-
-**Via cavo**, da zero (cancella tutto):
-
-```bash
-esptool --chip esp32s3 write-flash 0x0 badge-lvgl-factory.bin
-# oppure, la variante base:
-esptool --chip esp32s3 write-flash 0x0 badge-factory.bin
-```
-
-Le immagini factory usano lo schema di partizioni predefinito: programma da
-2880 kB e filesystem da **320 kB**. I file del badge (gli script, il
-descrittore del display) pesano meno di 40 kB e ci stanno, ma dopo una
-scrittura via cavo vanno ricaricati. Un aggiornamento via web invece non tocca
-le partizioni che ci sono.
-
-Dopo l'installazione:
-
-- `Status 2` riporta la versione `TasmoCompiler-esp32s3`;
-- `I2SGain` risponde un numero invece di `{"Command":"Unknown"}`;
-- nel log d'avvio, con il template e `autoexec.be` gia' a posto, compare
-  `MFR: RC522 Rfid Reader detected v2.0, VersionReg 0x92`;
-- in `Status 0`, `PsrMode` dice `OPI`: la PSRAM ottale e' vista.
-
-## Rifare la build
-
-Con [TasmoCompiler](https://github.com/benzino77/tasmocompiler), dalla sua
-API REST invece che dall'interfaccia web:
+Con TasmoCompiler, dalla sua API REST invece che dall'interfaccia web:
 
 ```bash
 docker run -d --name tasmocompiler -p 3000:3000 benzino77/tasmocompiler
@@ -107,42 +64,33 @@ l'output. Con la sola `curl` il processo node va in crash
 compila niente. Basta tenere aperta la pagina web di TasmoCompiler mentre si
 manda la POST, o collegare un client socket.io a mano.
 
-**Il safeboot.** Per costruire l'immagine factory PlatformIO scarica il
-binario *safeboot* da `ota.tasmota.com`. Se il container non esce su
-Internet la build si ferma subito dopo aver prodotto il firmware
-("Successfully created ESP32-S3 image"): l'immagine OTA c'e', quella factory
-no.
+**Il safeboot.** Alla fine PlatformIO scarica il binario *safeboot* da
+`ota.tasmota.com` per comporre anche l'immagine completa, quella per la
+scrittura via cavo. Se il container non esce su Internet quel passo fallisce
+e la build risulta `FAILED`, ma solo dopo
+`Successfully created ESP32-S3 image`: il firmware per l'aggiornamento via web
+c'e' comunque, ed e' quello che serve qui sotto.
 
-Gli altri file di questa cartella sono quelli che TasmoCompiler genera dal
-payload: [`user_config_override.h`](user_config_override.h) (i `#define`) e
-[`platformio_override.ini`](platformio_override.ini) (l'ambiente, con la board
-giusta), per chi compila con PlatformIO direttamente.
+## Installarlo
 
-## L'immagine factory con LVGL
+**Su un badge che ha gia' Tasmota**: *Firmware Upgrade > Upgrade by file
+upload*, con il binario compilato. Il badge riavvia con impostazioni,
+template e file intatti. Cosi' si passa anche da una variante all'altra.
 
-`badge-lvgl-factory.bin` e' nata dal caso del safeboot qui sopra, ed e' stata
-composta a mano. Un'immagine factory e' solo una concatenazione, come dice la
-tabella delle partizioni:
+**Da zero**, la strada provata e' in due passi:
 
-```
-nvs        0x009000    20 kB
-otadata    0x00e000     8 kB
-safeboot   0x010000   832 kB
-app0       0x0e0000  2880 kB    <- qui il programma
-spiffs     0x3b0000   320 kB
-```
+1. installa il Tasmota **ufficiale** per ESP32-S3, nella variante
+   **`qio_opi`** (flash quad, PSRAM ottale: vedi
+   [`../README.md`](../README.md#quale-firmware));
+2. aggiornalo via web con il binario compilato, come sopra.
 
-Quindi e' fatta dei primi `0xE0000` byte di `badge-factory.bin` (bootloader,
-tabella delle partizioni e safeboot) seguiti da `badge-lvgl-ota.bin`:
+L'aggiornamento via web non tocca le partizioni: il filesystem resta quello
+creato dall'installazione ufficiale.
 
-```bash
-head -c $((0xE0000)) badge-factory.bin > badge-lvgl-factory.bin
-cat badge-lvgl-ota.bin >> badge-lvgl-factory.bin
-```
+Dopo l'installazione:
 
-E' lecito perche' bootloader e tabella delle partizioni della build LVGL sono
-**identici byte per byte** a quelli della base, e perche' `badge-factory.bin`
-stessa e' fatta cosi': da `0xE0000` in poi coincide con `badge-ota.bin`.
-`esptool image-info` sul programma contenuto nella nuova immagine riporta
-checksum e hash di validazione corretti. Resta da provarla con una scrittura
-via cavo.
+- `Status 2` riporta la versione `TasmoCompiler-esp32s3`;
+- `I2SGain` risponde un numero invece di `{"Command":"Unknown"}`;
+- nel log d'avvio, con il template e `autoexec.be` gia' a posto, compare
+  `MFR: RC522 Rfid Reader detected v2.0, VersionReg 0x92`;
+- in `Status 0`, `PsrMode` dice `OPI`: la PSRAM ottale e' vista.
